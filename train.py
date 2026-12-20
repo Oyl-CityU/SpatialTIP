@@ -21,7 +21,7 @@ parser.add_argument('--epochs', type=int, default=80, help='number of epochs to 
 parser.add_argument('--learning_rate', type=float, default=1e-4, help='learning rate')
 parser.add_argument('--world_size', type=int, default=4, help='number of distributed processes (GPUs)')
 parser.add_argument('--num_workers', type=int, default=32, help='number of workers for data loader')
-parser.add_argument('--save_dir', type=str, default='spatialtip_model', help='model saving directory')
+parser.add_argument('--save_dir', type=str, default='spatialtip_model/retrained', help='output directory for newly trained weights')
 parser.add_argument('--seed', type=int, default=2024, help='random seed')
 parser.add_argument("--mask_prob", type=float, default=0.15, help='Probability of masking.')
 parser.add_argument('--replace_prob', type=float, default=0.9, help='replace prob')
@@ -233,7 +233,7 @@ def main():
             best_epoch = epoch + 1
             
             os.makedirs(args.save_dir, exist_ok=True)
-            torch.save(model.module.state_dict(), os.path.join(args.save_dir, 'spatialtip_hest_healthy_3k_corrected.pt'))
+            torch.save(model.module.state_dict(), os.path.join(args.save_dir, 'spatialtip_hest_healthy_3k.pt'))
             print("Saved Best Model! Loss: {}".format(best_loss))
 
         dist.barrier()

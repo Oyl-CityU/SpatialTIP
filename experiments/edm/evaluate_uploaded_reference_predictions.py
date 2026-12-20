@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy.sparse import issparse, load_npz
 
-from experiments.edm.metrics import recovery_metrics
+from recovery_metrics import recovery_metrics
 
 
 ROOT = Path(__file__).resolve().parents[2]

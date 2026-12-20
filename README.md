@@ -1,4 +1,4 @@
-# SpatialTIP: a multimodal pretrained framework for imputing missing values in spatial transcritomics
+# SpatialTIP: a multimodal pretrained framework for imputing missing values in spatial transcriptomics
 
 ## Table of Contents
 
@@ -12,7 +12,8 @@
   - [Gene Imputation](#3-gene-imputation)
   - [Spatial Clustering](#4-spatial-clustering)
 - [Project Structure](#project-structure)
-- [Citation](#citation)
+- [Evaluation metrics](#evaluation-metrics)
+- [Revision experiment code](#revision-experiment-code)
 
 ## Overview
 
@@ -39,17 +40,36 @@ SpatialTIP leverages a ViT-L vision encoder (UNI pretrained) cross-attended to a
 conda env create -f environment.yml
 conda activate spatialtip
 
-# Set R environment variables (Linux)
-export R_HOME=/root/miniconda3/envs/spatialtip/lib/R
-export R_USER=/root/miniconda3/envs/spatialtip/lib/python3.9/site-packages/rpy2
+# Check the R installation used by the clustering notebook.
+Rscript -e 'library(mclust)'
 ```
 
 ### Download Pretrained Weights
 
-Download the UNI ViT-L pretrained weights and place them at:
+The scFoundation loader imported by `utils.py` is included in `scFoundation/model/`.
+Its Python dependencies are listed in `environment.yml`. SpatialTIP does not
+require a separate scFoundation checkpoint.
+
+For pretraining and the original standard and uniform fine-tuning scripts, place the UNI ViT-L weights at
 ```
 uni/checkpoints/pytorch_model.bin
 ```
+
+Download `SpatialTIP_pretrained_weights.zip` from [Zenodo](https://doi.org/10.5281/zenodo.24190198).
+Extract the following files into `spatialtip_model/` using their original filenames.
+
+| File in the archive | Repository vocabulary | Tissue mapping in `hest_data/` |
+|---|---|---|
+| `healthy/spatialtip_hest_healthy_3k.pt` | `hest_data/vocabulary_healthy_3k.json` | `tissue_dict_healthy.json` |
+| `cancer/spatialtip_hest_cancer_3k.pt` | `hest_data/vocabulary_cancer_3k.json` | `tissue_dict_cancer.json` |
+
+Use the repository's `vocabulary_*_3k.json` files. Their gene-to-ID mappings match
+those in the weight archive. The healthy checkpoint is the default for
+fine-tuning and ordinary inference. For cancer inference, pass
+`--checkpoint_path spatialtip_model/spatialtip_hest_cancer_3k.pt` with the cancer
+vocabulary and model sizes listed below.
+Inference and EDM fine-tuning load the vision encoder from the complete SpatialTIP checkpoint.
+Always use the exact gene IDs and tissue IDs associated with the checkpoint.
 
 ## Data Preparation
 
@@ -59,16 +79,17 @@ SpatialTIP expects the following data structure:
 
 ```
 hest_data/
-├── st/                          # Raw spatial transcriptomics data (.h5ad)
-│   ├── MISC1.h5ad
-│   ├── MISC2.h5ad
-│   └── ...
+├── st/                          # Raw counts for reference analyses
+├── st_healthy_3k/               # Prepared pretraining panels
+├── st_healthy_6k_v1/            # Prepared target panels, e.g. MISC1.h5ad
 ├── patches/                     # Image patches (.h5)
 │   ├── MISC1.h5
 │   ├── MISC2.h5
 │   └── ...
-├── vocabulary_healthy_3k.json  # Gene vocabulary
-└── tissue_dict.json             # Tissue type mapping
+├── vocabulary_healthy_3k.json
+├── vocabulary_cancer_3k.json
+├── tissue_dict_healthy.json
+└── tissue_dict_cancer.json
 ```
 
 ### Data Processing Pipeline
@@ -79,13 +100,14 @@ hest_data/
 python hest_download.py
 ```
 
-**Step 2: Preprocess Data**
+**Step 2. Prepare model inputs**
 
-This step:
-1. Selects highly variable genes (HVGs) across samples
-2. Creates gene vocabulary (`vocabulary_*.json`)
-3. Creates tissue type mapping (`tissue_dict*.json`)
-4. Filters and normalizes expression data
+The training and inference scripts expect processed panels. Use the [processed data archive](https://doi.org/10.5281/zenodo.24190756)
+or prepare the panels separately. Put the files in the directories above or pass the
+explicit paths shown below for inference. Each H5AD should have a sparse, normalized,
+log-transformed expression matrix, spot barcodes in `obs_names`, genes in `var_names`,
+and integer organ codes in `obs['tissue']`. Spatial pooling requires `obsm['spatial']`.
+Patch H5 files must contain matching `barcode` and `img` arrays.
 
 ## Model Architecture
 
@@ -105,21 +127,24 @@ This step:
 
 | Parameter | Description | Varies By |
 |-----------|-------------|-----------|
-| `vocab_size` | Gene vocabulary size | Number of HVGs in dataset |
-| `tissue_type` | Number of tissue types | Tissue categories in dataset |
-| `max_seq_len` | Maximum sequence length | Training stage (see below) |
+| `vocab_size` | Number of embedding rows, including CLS | Checkpoint vocabulary |
+| `tissue_type` | Number of tissue embedding rows | Checkpoint embedding shape |
+| `max_seq_len` | Maximum sequence length | Checkpoint configuration |
 
-**Sequence Length Configuration:**
-- **Pretraining**: `max_seq_len = 3001` (shorter for efficiency across multiple samples)
-- **Fine-tuning**: `max_seq_len = 6001` (longer for sample-specific genes)
-
-When using a different dataset, update these values in `spatialtip_init.py` accordingly.
+The healthy defaults are `--vocab_size 20938 --tissue_type 5`. For the archived cancer
+checkpoint use `--vocabulary_path hest_data/vocabulary_cancer_3k.json --vocab_size 20408 --tissue_type 8`
+with the cancer tissue mapping. The cancer checkpoint has eight embedding rows for
+seven named tissue codes. The default sequence capacity is 6,001 including CLS.
+The prepared panel determines which genes enter the model.
 
 ## Usage
 
 ### 1. Pretraining
 
-Train on multiple samples for general representation learning:
+Skip pretraining to use the Zenodo weights. To train from scratch, `train.py` uses
+21 healthy sections and saves the best model as `spatialtip_hest_healthy_3k.pt`
+in a separate directory so the downloaded weights stay intact. To evaluate a new
+run, pass its file path to `impute.py --checkpoint_path`.
 
 ```bash
 torchrun --nproc_per_node=4 train.py \
@@ -128,7 +153,7 @@ torchrun --nproc_per_node=4 train.py \
     --learning_rate 1e-4 \
     --mask_prob 0.15 \
     --world_size 4 \
-    --save_dir spatialtip_model
+    --save_dir spatialtip_model/retrained
 ```
 
 **Key Arguments:**
@@ -139,11 +164,25 @@ torchrun --nproc_per_node=4 train.py \
 | `--learning_rate` | 1e-4 | Learning rate |
 | `--mask_prob` | 0.15 | Probability of masking non-zero genes |
 | `--world_size` | 4 | Number of GPUs |
-| `--save_dir` | spatialtip_model | Model save directory |
+| `--save_dir` | spatialtip_model/retrained | Model save directory |
 
 ### 2. Fine-tuning
 
-There are two fine-tuning modes depending on your goal:
+Each mode has its own default result directory. The three fine-tuning scripts
+read the healthy Zenodo checkpoint from `spatialtip_model/spatialtip_hest_healthy_3k.pt`
+unless you supply `--checkpoint_path`. The `--save_dir` option only controls output.
+
+| Mode | Default result directory |
+|---|---|
+| Standard | `Result/standard/{seed}/{sample}/` |
+| Uniform | `Result/uniform/{seed}/{sample}_{ratio}/` |
+| [EDM](#edm-preparation-and-recovery) | `Result/edm/{seed}/{sample}_{ratio}/` |
+
+Fine-tuning writes `finetune.pt`, inference writes `prediction.h5ad` and masked
+evaluation writes `evaluation_metrics.csv`. Use the same sample, seed and mask
+ratio throughout a run. The EDM smoke and pilot modes use their own subdirectories.
+Reusing the same settings replaces the corresponding outputs. When comparing
+checkpoints, give each run separate output paths.
 
 #### Standard Fine-tuning (`finetune.py`)
 
@@ -151,7 +190,7 @@ Fine-tune on **original unmasked data** for general adaptation to a specific sam
 
 ```bash
 torchrun --nproc_per_node=4 finetune.py \
-    --finetune_sample MISC1 \
+    --finetune_sample MISC5 \
     --epochs 60 \
     --train_mask_prob 0.6 \
     --batch_size 32
@@ -174,71 +213,93 @@ torchrun --nproc_per_node=4 finetune_masked.py \
 | Mode | Script | Data | Use Case |
 |------|--------|------|----------|
 | Standard | `finetune.py` | Original data | General adaptation |
-| Masked | `finetune_masked.py` | Artificially masked data | Imputation evaluation |
+| Uniform | `finetune_masked.py` | Uniformly masked data | Imputation evaluation |
+| EDM | `finetune_edm.py` | Prepared input and boolean mask | Imputation evaluation |
 
 ### 3. Gene Imputation
 
 #### General Imputation (`impute.py`)
 
-Predict expression for **unexpressed genes** (genes with zero counts). This masks all non-zero values and asks the model to predict what the zero values should be. Works with any model weights (pretrained or fine-tuned):
+Run `impute.py` on observed or pre-masked expression. It masks zero values, keeps the observed nonzero inputs and saves predictions for all genes before assembly and smoothing. A full pretrained or fine-tuned checkpoint supplies the vision weights.
+
+`dataset.py` matches patches by decoded barcode and retains expression row order. It excludes spots without images before ordinary inference and before uniform mask generation. EDM preparation aligns the rows before generating its boolean mask. Regenerate old masks and predictions if the spot set changed.
 
 ```bash
 python impute.py \
-    --test_sample MISC1 \
+    --sample MISC1 \
     --model_dir spatialtip_model \
     --model_name spatialtip_hest_healthy_3k.pt
 ```
 
-**Output:** `{output_dir}/{sample}_imputed.h5ad`
+**Default output** is `Result/standard/{seed}/{sample}/prediction.h5ad`.
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `--test_sample` | MISC1 | Sample to impute |
+| `--sample` | MISC1 | Sample to impute |
 | `--model_dir` | spatialtip_model | Model directory |
 | `--model_name` | spatialtip_hest_healthy_3k.pt | Model filename |
 | `--data_dir` | hest_data | Data directory |
 | `--data_subdir` | st_healthy_6k_v1 | Data subdirectory |
 | `--patches_dir` | hest_data/patches | Patches directory |
 | `--vocabulary_path` | hest_data/vocabulary_healthy_3k.json | Vocabulary file |
-| `--output_dir` | Result/st_healthy_6k | Output directory |
+| `--output_dir` | Unset | Override directory and use `{sample}_imputed.h5ad` |
 | `--device` | cuda:0 | Device to use |
 | `--batch_size` | 64 | Batch size |
 
-#### Masked Imputation (`impute_masked.py`)
+Explicit `--adata_path`, `--patches_path`, `--checkpoint_path` and `--output_path` override the directory and sample defaults. Use the checkpoint's `--vocabulary_path`, `--vocab_size`, `--tissue_type` and `--max_seq_len`. Add `--resize_images` for HD patches.
 
-Evaluate imputation accuracy on **artificially masked data**. This uses data where some expressed genes were masked out, and compares predictions against ground truth. Requires fine-tuned model on the masked data:
+#### Uniform-mask imputation
+
+Use `--mask_ratio` to select the prepared uniform-mask files. The ratio selects the input and results directory without generating a new mask. Run `evaluate.py` separately to compare predictions against ground truth.
 
 ```bash
-python impute_masked.py \
-    --test_sample MISC1 \
-    --test_mask_prob 0.2 \
-    --model_dir spatialtip_model
+python impute.py \
+    --sample MISC1 \
+    --mask_ratio 0.2
 ```
 
-**Output:** `{output_dir}/{sample}_{mask_prob}.h5ad`
+**Default output** is `Result/uniform/{seed}/{sample}_{ratio}/prediction.h5ad`.
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `--test_sample` | MISC2 | Sample to evaluate |
-| `--test_mask_prob` | 1.0 | Masking probability used in data |
-| `--model_dir` | spatialtip_model | Model directory |
-| `--model_name` | spatialtip_hest_healthy_{sample}_finetune.pt | Model filename (auto-set if not specified) |
+| `--sample` | MISC2 | Sample to evaluate |
+| `--mask_ratio` | 1.0 if only `--masked_data_subdir` is given | Masking probability in file names |
+| `--model_dir` | Uniform result directory | Model directory |
+| `--model_name` | finetune.pt | Use `--checkpoint_path` for a different checkpoint |
 | `--data_dir` | hest_data | Data directory |
 | `--masked_data_subdir` | st_healthy_6k_masked_{seed} | Masked data subdirectory |
-| `--original_data_subdir` | st_healthy_6k_v1 | Original data subdirectory |
-| `--masks_dir` | hest_data/masks_healthy_6k_{seed} | Masks directory |
-| `--output_dir` | Result/predicted_healthy_6k_masked_{seed} | Output directory |
+| `--output_dir` | Unset | Override directory and use `{sample}_{ratio}.h5ad` |
 | `--device` | cuda:0 | Device to use |
 | `--batch_size` | 32 | Batch size |
 
-| Script | Input Data | Use Case |
-|--------|------------|----------|
-| `impute.py` | Original data | General imputation of unexpressed genes |
-| `impute_masked.py` | Pre-masked data | Evaluate imputation accuracy with ground truth |
+| Input | How to select it in `impute.py` |
+|-------|-------------------------------|
+| Ordinary | Use the standard arguments or explicit input and output files |
+| Uniform | Specify `--mask_ratio` or `--masked_data_subdir` |
+| EDM | Pass the prepared input and explicit paths in the [EDM example](#edm-preparation-and-recovery) |
+
+All three paths process the full aligned input. For compatibility, `impute.py` also accepts
+`--test_sample` for `--sample` and `--test_mask_prob` for `--mask_ratio`.
+
+All three paths save raw model predictions in `adata.X`. Evaluation and clustering
+assemble the expression matrix and apply spatial smoothing after inference.
+For prepared EDM `input.h5ad`, the default output directory uses the sample, seed and
+ratio from the adjacent `config.json`. Explicit flags take precedence. Pass `--seed`
+to set the fine-tuning RNG as well (default 2024). For a custom
+EDM input without this metadata, pass `--edm --sample MISC1 --seed 42 --mask_ratio 0.4`
+to `impute.py` with the actual sample, seed and ratio. Other explicit H5AD paths
+follow the standard or Uniform naming rules. `--output_path` always takes precedence.
 
 ### 4. Spatial Clustering
 
-Perform spatial domain identification using the imputed gene expression. See `spatial_domain_clustering.ipynb` for a step-by-step tutorial.
+After standard fine-tuning on MISC5, generate the input for the default notebook example.
+
+```bash
+python impute.py --sample MISC5 --checkpoint_path Result/standard/2024/MISC5/finetune.pt
+```
+
+Run [spatial_domain_clustering.ipynb](spatial_domain_clustering.ipynb) from the project root.
+For a different sample, set `test_sample` and adjust `n_clusters` in the notebook.
 
 **Key Steps:**
 1. Load original and imputed data
@@ -249,8 +310,8 @@ Perform spatial domain identification using the imputed gene expression. See `sp
 6. Optional label refinement
 
 **Input Files:**
-- Original adata: `hest_data/st/{sample}.h5ad`
-- Imputed adata: `Results/{sample}/spatialtip_imputed.h5ad`
+- Original panel in `hest_data/st_healthy_6k_v1/{sample}.h5ad`
+- Imputed panel in `Result/standard/{seed}/{sample}/prediction.h5ad`
 
 **Output:**
 - Clustering visualization: `figures/clustering/{sample}/clustering_result.png`
@@ -263,10 +324,17 @@ Calculate evaluation metrics for imputation results:
 ```bash
 python evaluate.py \
     --sample MISC1 \
-    --mask_prob 0.2
+    --mask_ratio 0.2
 ```
 
-**Output:** `{output_dir}/{sample}_{mask_prob}_evaluation_metrics.csv`
+Uniform and EDM evaluation each read `prediction.h5ad` and write one row of six
+final metrics to `evaluation_metrics.csv` in their respective result directory.
+An explicit `--output_dir` keeps the legacy filename
+`{sample}_{ratio}_evaluation_metrics.csv` or `recovery_metrics.csv` if the EDM
+command omits the sample or ratio. Keep these override directories separate.
+
+Evaluation restores observed nonzeros, fills input zeros with predictions and applies
+one round of spatial smoothing by default. Only held-out entries are scored.
 
 **Metrics:**
 - RMSE / MAE
@@ -278,16 +346,17 @@ python evaluate.py \
 | Argument | Default | Description |
 |----------|---------|-------------|
 | `--sample` | MISC3 | Sample name |
-| `--mask_prob` | 0.2 | Mask probability |
+| `--mask_ratio` | 0.2 | Mask probability (alias `--mask_prob`) |
 | `--seed` | 2024 | Random seed |
 | `--data_dir` | hest_data | Data directory |
 | `--masked_data_subdir` | st_healthy_6k_masked_{seed} | Masked data subdirectory |
 | `--original_data_subdir` | st_healthy_6k_v1 | Original data subdirectory |
-| `--imputed_data_dir` | Result/predicted_healthy_6k_masked_{seed} | Imputed data directory |
+| `--imputed_data_dir` | Unset | Read legacy Uniform files named `{sample}_{ratio}.h5ad` |
 | `--masks_dir` | hest_data/masks_healthy_6k_{seed} | Masks directory |
-| `--output_dir` | Metrices/healthy_6k_{seed} | Output directory |
+| `--output_dir` | Unset | Override the mode-specific metrics directory |
 | `--no_spatial_smoothing` | False | Disable spatial neighbor smoothing |
-| `--rad_cutoff` | 150 | Radius cutoff for spatial network |
+| `--radius` | 150 | Spatial radius (alias `--rad_cutoff`) |
+| `--n_neighbors` | Unset | Number of nearest neighbors excluding self, overrides radius |
 
 ## Project Structure
 
@@ -301,15 +370,20 @@ SpatialTIP/
 │
 ├── train.py                   # Pretraining script
 ├── finetune.py                # Fine-tuning script
-├── finetune_masked.py          # Fine-tuning on masked data
+├── finetune_masked.py          # Fine-tuning with uniform masking
+├── finetune_edm.py             # Fine-tuning with EDM
 │
-├── impute.py                  # General imputation
-├── impute_masked.py           # Imputation on masked data
-├── evaluate.py                # Evaluation metrics
+├── impute.py                  # Ordinary, uniform-mask and EDM imputation
+├── evaluate.py                # Final imputation evaluation
+├── recovery_metrics.py        # Shared recovery metrics
+├── result_paths.py            # Default output directories
+├── spatial_metrics.py         # Spatial domain metrics
+├── spatial_smoothing.py       # Assembly and neighbor smoothing
 ├── spatial_domain_clustering.ipynb  # Spatial clustering tutorial
 │
-├── preprocess_hest_healthy_union.py  # Healthy data preprocessing
-├── preprocess_hest_cancer_union.py   # Cancer data preprocessing
+├── experiments/edm/           # EDM preparation and baseline comparisons
+├── scFoundation/              # Model loader and definitions
+├── scBERT/                    # Gene encoder components
 ├── hest_download.py           # HEST dataset downloader
 │
 ├── environment.yml            # Conda environment
@@ -351,14 +425,14 @@ This project is licensed under the Apache 2.0 License.
 
 Processed datasets: https://doi.org/10.5281/zenodo.24190756
 
-Use each SpatialTIP checkpoint with its exact original gene-to-ID vocabulary and tissue mapping. The archived research checkpoints use the `stGPT.` decoder prefix; the loading statements in the four fine-tuning/inference entries translate it to the original public `spatialtip.` prefix. The original entry points retain the original public implementation. Independent revision experiment entries are described below.
+Use each SpatialTIP checkpoint with its exact original gene-to-ID vocabulary and tissue mapping. Shared inference accepts both the archived `stGPT.` decoder prefix and the public `spatialtip.` prefix.
 
 
 ## Revision experiment code
 
-The original training, inference and clustering pipeline remains unchanged. The additional
-EDM entry points retain the actual revision implementation independently of the original
-uniform-mask experiment. Run commands from the repository root. GPU training/inference
+All runs share the dataset, model and inference code. Uniform and EDM recovery
+use the same evaluator. Mask preparation and fine-tuning supervision remain separate.
+Run commands from the repository root. GPU training/inference
 requires the original CUDA environment and FlashAttention; CPU checks do not validate GPU runs.
 
 ### EDM preparation and recovery
@@ -373,12 +447,13 @@ python -m experiments.edm.prepare --sample MISC1 \
   --expression hest_data/st_healthy_opus/MISC1.h5ad \
   --patches hest_data/st/patches/MISC1.h5 \
   --training-inputs TRAINING_PANEL_1.h5ad TRAINING_PANEL_2.h5ad \
-  --ratio 0.4 --seed 42
+  --mask_ratio 0.4 --seed 42
 ```
 
 Replace the two illustrative training paths with the **complete actual training panel list**.
 For subsequent targets use `--gene-effects PATH_TO_GENERATED_GENE_EFFECT_JSON` instead.
-Masking defaults to `experiments/edm/healthy_expression_smoke/expression_gene/42/MISC1_0.4/`;
+This release provides the preparation code. Generate masked panels locally from the
+pre-mask data. Masking defaults to `experiments/edm/healthy_expression_smoke/expression_gene/42/MISC1_0.4/`;
 this historical directory name is retained for the baseline adapters. It does not imply
 that the preparation or a run is a smoke test. Other samples/ratios use the matching path.
 To reproduce existing results, the source gene/spot axes, normalization and frozen training
@@ -389,34 +464,42 @@ torchrun --standalone --nproc_per_node=4 finetune_edm.py \
   --run_mode formal --finetune_sample MISC1 --seed 42 --test_mask_prob 0.4 \
   --adata_path MASK_FOLDER/input.h5ad --heldout_path MASK_FOLDER/heldout.npz \
   --patches_path hest_data/st/patches/MISC1.h5 \
-  --vocabulary_path MATCHING_VOCABULARY.json --checkpoint_path MATCHING_CHECKPOINT.pt \
-  --save_dir MODEL_OUTPUT
-python impute_edm.py --run_mode formal --test_sample MISC1 \
+  --checkpoint_path spatialtip_model/spatialtip_hest_healthy_3k.pt
+python impute.py --sample MISC1 --batch_size 32 \
   --adata_path MASK_FOLDER/input.h5ad --patches_path hest_data/st/patches/MISC1.h5 \
-  --vocabulary_path MATCHING_VOCABULARY.json --checkpoint_path SELECTED_CHECKPOINT.pt \
-  --output_path PREDICTION_FOLDER/prediction.h5ad
-python evaluate_edm.py --sample MISC1 --seed 42 --mask_prob 0.4 \
+  --checkpoint_path Result/edm/42/MISC1_0.4/finetune.pt
+python evaluate.py --sample MISC1 --seed 42 --mask_ratio 0.4 \
   --adata_path MASK_FOLDER/input.h5ad --truth_path hest_data/st_healthy_opus/MISC1.h5ad \
-  --prediction_path PREDICTION_FOLDER/prediction.h5ad \
-  --heldout_path MASK_FOLDER/heldout.npz --output_dir METRICS_FOLDER
+  --heldout_path MASK_FOLDER/heldout.npz
 ```
 
-Replace uppercase paths with actual files. `--run_mode formal` is required for a full run;
-the retained experimental default is a limited smoke run. Pass the actual model's
+Replace uppercase paths with actual files. The EDM `--heldout_path` points to
+`heldout.npz`, a spot-by-gene boolean matrix aligned to the prepared input.
+`True` marks an originally positive entry hidden for evaluation. During EDM
+fine-tuning and validation, its input is the mask token (`-1`) and its label
+is `-2`, which excludes it from reconstruction loss. Inference only needs the
+prepared expression matrix and the usual model and image inputs. Uniform files
+use the opposite convention (`0` marks a held-out entry). The uniform fine-tuner
+treats these entries as zeros, so dynamic masking can select them as zero targets.
+
+Only `finetune_edm.py` needs `--run_mode formal` for full fine-tuning. Its default is smoke mode.
+For EDM inference, the prepared `input.h5ad` already contains the mask. Omit `--mask_ratio`
+in `impute.py` and pass it to preparation and evaluation. Preparation also accepts `--ratio`.
+Pass the actual model's
 `--vocab_size`, `--tissue_type` and `--max_seq_len` where they differ from healthy defaults.
-NoFT uses the pretrained checkpoint directly at inference. Full checkpoints must match
-their exact gene/tissue mappings. The historical EDM healthy scripts used the `corrected`
-checkpoint; the originally released healthy checkpoint is not asserted to reproduce that
-parameter state. This source update does not substitute one for the other.
+For NoFT, skip fine-tuning and use `--checkpoint_path spatialtip_model/spatialtip_hest_healthy_3k.pt`
+in the inference command. To keep both predictions, set `--output_path` to
+`Result/edm/42/MISC1_0.4/noft/prediction.h5ad`. Pass that file as `--prediction_path`
+and its parent as `--output_dir` when evaluating NoFT.
+The historical healthy EDM runs used different pretrained
+parameters, so results with the Zenodo checkpoint may differ.
 
 ### Cross-tissue inputs
 
-Use the same EDM entry points. For HD patches add `--resize_images` to both training and
-inference. For the actual unknown-heart-organ policy (`tissue=-1`), substitute
-`experiments/cross_tissue/run_organ_entry.py train` or `experiments/cross_tissue/run_organ_entry.py infer`
-for the corresponding script name, retaining all remaining arguments. This wrapper uses
-a zero tissue feature for unknown organs, as in the experiment. Known tissue features
-are unchanged. No separate cross-tissue training pipeline is introduced.
+Use the same EDM commands. For HD patches add `--resize_images` to both
+fine-tuning and inference. For an unknown organ set `obs['tissue']` to `-1`.
+The shared `TissueEncoder` returns a zero vector for these spots and uses the
+checkpoint embeddings for known tissue IDs.
 
 ### Baseline comparisons
 
@@ -475,8 +558,8 @@ identical to a previously reported comparison.
 ### Spatial-domain metrics
 
 Section 8 of `spatial_domain_clustering.ipynb` now also calls `spatial_metrics.py` for NMI,
-boundary-edge F1, boundary accuracy and spatial continuity. The preceding clustering
-cells are unchanged. Edges use a radius of 1.25 times the median nearest-neighbor distance;
+boundary-edge F1, boundary accuracy and spatial continuity. The notebook aligns the
+observed panel to the prediction axes. Edges use a radius of 1.25 times the median nearest-neighbor distance;
 boundary metrics use edges with annotated endpoints. Continuity uses all spatial edges.
 
 Reference adapter package versions used in the research environment were ALRA 0.0.0.9000, scImpute 0.0.9 and ZINB-WaVE 1.24.0. The graph/SME baseline adapters require their original method dependencies; they are not part of the base SpatialTIP environment.
@@ -488,7 +571,7 @@ All SpatialTIP output-smoothing entries use `spatial_smoothing.py`. Observed non
 input values are retained and predictions fill input zeros before pooling. A single
 average is computed from that fixed assembled matrix over self and the undirected
 neighbor graph. DLPFC uses radius 150. Other platforms can set `--n_neighbors` in
-`evaluate.py` or `evaluate_edm.py` to the experiment's 6--12 neighbors, excluding self.
+`evaluate.py` to the experiment's 6--12 neighbors, excluding self.
 KNN edges are symmetrized, so the final undirected neighborhood can exceed k.
 This replaces sequential in-place updates in the original evaluation/notebook;
 historical numerical results have not been recomputed. Original-zero marker metrics

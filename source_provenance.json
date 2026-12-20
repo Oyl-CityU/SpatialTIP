@@ -1,5 +1,5 @@
 {
-  "prepared_on": "2026-11-14",
+  "prepared_on": "2026-12-20",
   "release_status": "Original implementation plus author-selected revision experiment sources and authorized spatial-smoothing alignment.",
   "upstream": {
     "repository": "https://github.com/Yoyiming/SpatialTIP",
@@ -8,15 +8,20 @@
     "license": "Apache-2.0"
   },
   "original_files": 46,
-  "identical_to_original": 39,
+  "identical_to_original": 32,
   "modified_original_files": [
     "README.md",
+    "dataset.py",
+    "environment.yml",
     "evaluate.py",
     "finetune.py",
     "finetune_masked.py",
     "impute.py",
-    "impute_masked.py",
-    "spatial_domain_clustering.ipynb"
+    "spatial_domain_clustering.ipynb",
+    "spatialtip.py",
+    "spatialtip_init.py",
+    "spatialtip_model.py",
+    "train.py"
   ],
   "removed_reorganized_files": [
     "attention_network.py",
@@ -30,22 +35,28 @@
     "requirements.txt",
     "runtime.py"
   ],
-  "executable_changes": "Original four loaders keep prefix compatibility. Notebook evaluation adds spatial metrics; independent revision sources are described in CHANGES_FROM_INITIAL.md. Author-authorized shared synchronous spatial smoothing and notebook assembly correction; historical outputs not recomputed.",
+  "executable_changes": "Shared dataset, model, inference and final recovery evaluation. One upstream inference script was consolidated and a redundant vocabulary was removed. Fine-tuning policies are separate. Historical outputs were not recomputed.",
   "validation": [
     "Python and notebook AST parsing",
     "Nine EDM comparisons against actual experimental function",
     "Recovery and spatial metric numerical fixtures",
     "Real H5AD frozen-mask roundtrip",
     "Original shared utility AST equality",
-    "Only original notebook evaluation cell changed",
     "Smoothing assembly, self inclusion, synchronous mean, order independence, radius and undirected KNN fixtures",
-    "Public module names and imports renamed by function; scientific calculations unchanged"
+    "Public module names and imports renamed by function; scientific calculations unchanged",
+    "CPU fixtures with H5AD and HDF5 inputs, stand-in model, ordinary and masked inference, EDM mask materialization and known and unknown tissue encoding",
+    "Shared decoder loss and gradients compared with both earlier implementations on CPU fixtures. Uniform and EDM evaluation checked against the earlier final metrics and single-row CSV format.",
+    "Clustering notebook run on synthetic panels with a stand-in for R mclust. README example flags checked against the script argument definitions.",
+    "Zenodo 24190198 archive MD5, both checkpoint SHA-256 values, vocabulary and tissue mappings, embedding shapes and default checkpoint paths checked.",
+    "Compared evaluation, clustering and shared pooling with the original EDM radius mean on 3,460 MISC1 coordinates and synthetic expression, including shuffled spot order. Checked inference output paths.",
+    "Checked fine-tuning paths, 20 unique inference paths and separate Uniform/EDM six-metric CSVs with synthetic CPU fixtures. Verified the new clustering input with an R mclust stand-in."
   ],
   "not_validated": [
     "Full CUDA execution",
     "Third-party baseline runs",
     "Real checkpoint restoration",
-    "Historical metric reproduction"
+    "Historical metric reproduction",
+    "Clustering with real R mclust"
   ],
   "prior_reorganized_release_validation": {
     "environment": {
@@ -92,59 +103,59 @@
     },
     {
       "relative_path": ".gitignore",
-      "sha256": "39c7d8f9e2b7ff386b67522a530c87772df13944d262579e526cf7b6079f5cea"
+      "sha256": "56970614424c920cbde5179405847fa79876c1d6592703f327ad68c3f58b5f5d"
     },
     {
       "relative_path": "CHANGES_FROM_INITIAL.md",
-      "sha256": "67183bdd03d1da12746d5685e37ad1668f493e7cf6f3d9458d805981a0ea5658"
+      "sha256": "38b2db8494e4f057052feaa5bfc95989c13feb06d23ce78012f3609d97b505c5"
     },
     {
       "relative_path": "DLPFC/151507/151507_truth.txt",
-      "sha256": "2d8f4b6ded41a7f421a9e0f227b4acb04a3a5f5778dd0e47cb72ea8e9ee3265f"
+      "sha256": "d8dcc02717d707997110227f5fd2ed310c7a6ccfa8c875da25d5a12205f25c76"
     },
     {
       "relative_path": "DLPFC/151508/151508_truth.txt",
-      "sha256": "7097832a3342a2b7b863fd2a5bec790bcea12f08e215b0d876388cc0defbbe22"
+      "sha256": "68451a96bdf91eafdb0c706999dc81980135b431c66f4dd9cf0815bd2142f63a"
     },
     {
       "relative_path": "DLPFC/151509/151509_truth.txt",
-      "sha256": "f9da4d8d5c4c42b15251cba9064f6b58b1be28f1dfe6bb9d47d1544ec77fc887"
+      "sha256": "5f6560076915035499f61c24072816a702493b7f8c6779860a2caef30054552c"
     },
     {
       "relative_path": "DLPFC/151510/151510_truth.txt",
-      "sha256": "dd9b6729c352fa8d55a714c251789b7b7e1ced63c10b42947e069ef3efdfb712"
+      "sha256": "fb80228b2ef6cc2060dd8c5bea66db35e25eab8623435c714c1aecd3dc210a12"
     },
     {
       "relative_path": "DLPFC/151669/151669_truth.txt",
-      "sha256": "3ee1e7d003078c748e17a3998448eb68dcb67dedfbdb5b9f5c4c5a68ff65b942"
+      "sha256": "375ef4c4c0a8d47c05c7cd63dc4980257cf0eeebca7e9d8bd6dbdb77dc8fe483"
     },
     {
       "relative_path": "DLPFC/151670/151670_truth.txt",
-      "sha256": "41582178b6dbd833d49bb3993a52e7b3dc948870047be171bce77c0d5aa47b3f"
+      "sha256": "30b98213493f6591117d3fec4629b5f3bd4d97f89d0365dfd97f97fc82729421"
     },
     {
       "relative_path": "DLPFC/151671/151671_truth.txt",
-      "sha256": "1ebabbc5f8d29c9b9a5f92d5e1712cb1ac569811fd92d8575ec0ba6a68daa4b9"
+      "sha256": "e257ae1cc954a46057c0a6f59ab6dfcf261f0801b91eae825d0bcb533b217e02"
     },
     {
       "relative_path": "DLPFC/151672/151672_truth.txt",
-      "sha256": "30f2b845bc6cbe89196b86aef72fedf0af1d008140a9be11f01e6de2463fb664"
+      "sha256": "5685f647b6bdfbe052aa892a08cf4c38e0ec69543800db6571e87abbbfa4ffa3"
     },
     {
       "relative_path": "DLPFC/151673/151673_truth.txt",
-      "sha256": "22a23c25425cec6c9bc5cbf0e7088d6805a4a756418e01da32698cc4011738c2"
+      "sha256": "39ce0246a2f101bb7b9d8f3927210baa2b215a887aa44c57add518bd65950eb2"
     },
     {
       "relative_path": "DLPFC/151674/151674_truth.txt",
-      "sha256": "23dc5317b2c2704037f2d165a67adc209712f1539694b0805323949c374e18ec"
+      "sha256": "c2a44df8974cbe09581803492b64052af0cdec1a27e81064841c88d4385d27d9"
     },
     {
       "relative_path": "DLPFC/151675/151675_truth.txt",
-      "sha256": "fa88ac65e94dcfc4a9c782daf21cb2227c49188c6fed17fd2bfc2a65a69830f0"
+      "sha256": "8db16caa51afb0d9da45be2091d8ed79a7d11f9acc0c0aa5f365504d4879af60"
     },
     {
       "relative_path": "DLPFC/151676/151676_truth.txt",
-      "sha256": "492eef2000076559297c62594f32c65a8a06f51ef9add46270b6a5c9f03fbc3f"
+      "sha256": "859cd227059212767d0103a6b6245f699a04dd36404ab3b1f7f32d7221fd1131"
     },
     {
       "relative_path": "LICENSE",
@@ -152,95 +163,83 @@
     },
     {
       "relative_path": "README.md",
-      "sha256": "6a49d2d5d0985394c6255dca3283850e3155bbe7ea314219a016b1320bf91669"
+      "sha256": "e56ba755407c52e6ad154a476b0f7174a7fd16764ccd421516bf23449f52d2e3"
     },
     {
       "relative_path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "59d4202dd06147470ffa0e95d1478fef9476fc879bb63b72ebc766f2f41f8398"
+      "sha256": "63142c3a9b13f47c21453b82d6654373f24b1796df418fe185e07905140d5903"
     },
     {
       "relative_path": "dataset.py",
-      "sha256": "a7d8874b389eda0ea337967ca5138b68034c1ab54898ae909cbd8611f4f6a070"
-    },
-    {
-      "relative_path": "dataset_edm.py",
-      "sha256": "263620cd9e8c1794a2bc5732bce7c7064cf352273270323f642cf9f3b7c7fca3"
+      "sha256": "56db54e276596c182c2116932f4942a58b59b1711dabe2c7e5ae11215487e8c0"
     },
     {
       "relative_path": "environment.yml",
-      "sha256": "05690296b168ee942728e8d11bea779b400fcafbded841847aecde345171e056"
+      "sha256": "68edf73d6df2b0e41762a7532f2411d4b3e1536fdfa127b39e948c528c790168"
     },
     {
       "relative_path": "evaluate.py",
-      "sha256": "bafabc86001778db6ce96802fa6b02a4270432435e3377156c265c9eeadd4579"
-    },
-    {
-      "relative_path": "evaluate_edm.py",
-      "sha256": "84dd408bc87dc55f55528154a9d157389563111624cf35a86dbf6f1819fbe10f"
+      "sha256": "fc8c1cfadd855690710971949a411b0d09829796e13efd8e251bd73338764671"
     },
     {
       "relative_path": "experiments/edm/evaluate_baseline_false_positive.py",
-      "sha256": "f9615fd0214b61efbb68617517e996979fd2acc9dbb3fd5ba920c11167607681"
+      "sha256": "cf29348c3915ba6b0c28a0019c98c2a484f406781db873a86c1f5f46e394425c"
     },
     {
       "relative_path": "experiments/edm/evaluate_cross_section_zero_proxy.py",
-      "sha256": "711b7ba52fdd7e3dc19731ddc9955c93d38943fffa70a9345863c0edf530971c"
+      "sha256": "cc54a2eed86d1a6e69db44c2412bc02b62cf01a13ac78e9f4c78dd417ec8eead"
     },
     {
       "relative_path": "experiments/edm/evaluate_layer_marker_distortion.py",
-      "sha256": "c2edc64022010996f9204858840b0736b44277a620e5454967e89371296ae7d9"
+      "sha256": "5b34109c90ee44e7db501ebf47ffb7c9605b3b9d4fb651b88e513dcfab95bee8"
     },
     {
       "relative_path": "experiments/edm/evaluate_uploaded_reference_predictions.py",
-      "sha256": "cd26005e1333056a26a352b115f6c6e124e0386031d1253932eb18f4f4ddc1a9"
+      "sha256": "6113f6de4fee47ce305026afbc11de75b9ce03b361ebf97d34ae76ec049ecb14"
     },
     {
       "relative_path": "experiments/edm/export_reference_inputs.py",
-      "sha256": "e3e972218ac68f2894dcda7093592025ad899c65b5981cd3cc6748cc14a95bbe"
+      "sha256": "778a5b9c4312bf8e5e9e1bd2c17e2ab6d7866938365536b4095f1804039b5acd"
     },
     {
       "relative_path": "experiments/edm/metrics.py",
-      "sha256": "a281820d007fbf4cf3ad8c76bca787ccb12753ac43569d2b3639271ee173e380"
+      "sha256": "3346e1f76a630d242d3c4f6a17544d36f0ccc6500538d55d88949b42be5c8d03"
     },
     {
       "relative_path": "experiments/edm/prepare.py",
-      "sha256": "20f67592784fc4af7f13c4154bce540183d02326f79bec5688bb2f0f4542cdde"
+      "sha256": "d0b732ec757eb9b236bb7e8cf2ace6389cbd8ddec6eabfdb532105e5d9bb61a7"
     },
     {
       "relative_path": "experiments/edm/run_magic.py",
-      "sha256": "7881b6fe8139f4e4e998e133ea62f27d3db50203d5b2bd50338e3068938cdeba"
+      "sha256": "5e35945cb9172f6dc8df1b0f3264cf5e262295b4293c8200a2410f07df06eb70"
     },
     {
       "relative_path": "experiments/edm/run_mist.py",
-      "sha256": "4c518adcf0f1bac2ed147efcd7eec3399f8aa31acd8a493eb44f0b020e9d84be"
+      "sha256": "acc113dd8dc674ce9e2238ff9bd378791ec184552f6f0927aa237a47174a6dde"
     },
     {
       "relative_path": "experiments/edm/run_reference_pilot.R",
-      "sha256": "7af9c08b0d96ce94a1d87a101adc17bfd4e5e812c3139d8ff84f3bce81115004"
+      "sha256": "9621dadf4d98120550ee611b9bd5ce230d14f69fe75bb7f3cf8d0ef48899401c"
     },
     {
       "relative_path": "experiments/edm/run_stlearn.py",
-      "sha256": "61fcd689ce2785f8ff16c700c46816ddca81937e170bedc960e77dcb7c1c2911"
+      "sha256": "49fc24c5055123122014defa24428ec40c08c42aa1b574e9e4bac8cf293bf227"
     },
     {
       "relative_path": "experiments/edm/run_uploaded_graph_baselines.py",
-      "sha256": "31752b0d0f8181c45591edb22a125acc05bfdd7053bf29d90e1a5c0fa9e59a9a"
-    },
-    {
-      "relative_path": "experiments/cross_tissue/run_organ_entry.py",
-      "sha256": "a0904579de85657c06588ff1c2fe84f2cc584310435908d911a4f7a044169e7e"
+      "sha256": "4819f704b9da4f04f0786b8f4e9b15058afa46d25f95de368c50b077a2483256"
     },
     {
       "relative_path": "finetune.py",
-      "sha256": "0f16373588fceb7f4fdc530b39af4fe828c4a6c5c8ac23c4607bd9073f3ab1d1"
+      "sha256": "c97bdfb8d33903e14638de1c043d61b744144ca0f257f1b7f641c421add4d293"
     },
     {
       "relative_path": "finetune_edm.py",
-      "sha256": "f771545a8417b32b615baf0d5e18db3716b19594c8d65c3c6641d87e34ef4046"
+      "sha256": "1c49c8bf363797c43591dcc05d6dafff96685d604f50e43a8178e75d08f10945"
     },
     {
       "relative_path": "finetune_masked.py",
-      "sha256": "73a3039ed9048146b2d60b38b1b70ab1c26c2234f378ca4f5b56bc9fab52cb7b"
+      "sha256": "e57b9bf884245a7f8aa50ea3fa57a461aec77ab5d5ad906f04e191adb1956cbe"
     },
     {
       "relative_path": "hest_data/tissue_dict_cancer.json",
@@ -249,10 +248,6 @@
     {
       "relative_path": "hest_data/tissue_dict_healthy.json",
       "sha256": "f5b9928dcddf412b007bed265e7c72704d0ea803b36d38f3c315aecf094ca748"
-    },
-    {
-      "relative_path": "hest_data/vocabulary_3k.json",
-      "sha256": "281b5d28ee7034bfd3df77edfaf9478706b656f098382bce74998d6033820c81"
     },
     {
       "relative_path": "hest_data/vocabulary_cancer_3k.json",
@@ -268,15 +263,15 @@
     },
     {
       "relative_path": "impute.py",
-      "sha256": "a1b6e5893f76fd06bcd6634f320cd6b7c0f47577b0e95ed5790c79cce963ad0d"
+      "sha256": "bc548572257115f0c3812fa3af80f16b778b4fcf10bbccf8444d13a4a0748690"
     },
     {
-      "relative_path": "impute_edm.py",
-      "sha256": "04e7cde64ce9caa177b715e56949d19f4c4308ff303cbbc8b9e53dec2520ba8e"
+      "relative_path": "recovery_metrics.py",
+      "sha256": "ab8e83e56e09ed5789c1c1dec0e69fc8caadbce21b1230b3b9e2c5ab70199014"
     },
     {
-      "relative_path": "impute_masked.py",
-      "sha256": "6a83616fe92a0be2a1251bf91ffce230d7e7d408e903e63ef7a36b9491fd86ac"
+      "relative_path": "result_paths.py",
+      "sha256": "d1734fc3ce5e2b21a231812a2e03cef4311ba2026dbd8cf32a2b173bd996827a"
     },
     {
       "relative_path": "scBERT/LICENSE",
@@ -331,8 +326,48 @@
       "sha256": "996f13c4d18a8d240b4ca2148b7ebe0f096f0082a844f725710ce9c560a41d90"
     },
     {
+      "relative_path": "scFoundation/__init__.py",
+      "sha256": "b16281f9e44a4678742c909ac2c99b32a1397a6c99354170259883b53f2a6fe7"
+    },
+    {
+      "relative_path": "scFoundation/model/OS_scRNA_gene_index.19264.tsv",
+      "sha256": "bb337ea195d94e7b033543abc02a42e7060d6562eba97deb077f7dcecec62661"
+    },
+    {
+      "relative_path": "scFoundation/model/__init__.py",
+      "sha256": "d48f6fa7282928ec7677bd3ccb5bc5105421e826cfc50d44bd7385da180bf5bb"
+    },
+    {
+      "relative_path": "scFoundation/model/load.py",
+      "sha256": "53b2e8c8a8a94166737c6a5e2e8d62cea3fdc1c60eab23812f6c523f15783228"
+    },
+    {
+      "relative_path": "scFoundation/model/pretrainmodels/__init__.py",
+      "sha256": "cb6d5764e9517bac19f57d96e21f734602957abc371c314c49f03e11d17e74a4"
+    },
+    {
+      "relative_path": "scFoundation/model/pretrainmodels/mae_autobin.py",
+      "sha256": "8ecab922509f977f9391edb38548b8f8cab5a1e06e1de9dfd90f06bc6e515c11"
+    },
+    {
+      "relative_path": "scFoundation/model/pretrainmodels/performer.py",
+      "sha256": "c3702e7d9517b16c0c85b16cdfc0292e88133c166ccbd8f76cd48396903f4093"
+    },
+    {
+      "relative_path": "scFoundation/model/pretrainmodels/reversible.py",
+      "sha256": "7ae6aa255a9957c34311f3638979f0094ce79cf491b636adae4c8dbe5531556f"
+    },
+    {
+      "relative_path": "scFoundation/model/pretrainmodels/select_model.py",
+      "sha256": "657f2cbda4712c4b1b4be45239518b0f52da87d4a5e65b90605867b3252b26af"
+    },
+    {
+      "relative_path": "scFoundation/model/pretrainmodels/transformer.py",
+      "sha256": "dfa1b30e6da09bb25f7c1c05c9d5f41a4a26799f8b250b87f0d187c4373b286c"
+    },
+    {
       "relative_path": "spatial_domain_clustering.ipynb",
-      "sha256": "079f98e28b72492c79a189b32389431e46d67e016819090c54c45665af9400fb"
+      "sha256": "ca02255fa7bb4062a983b111965c50a1c0d3d875f719599428b0e763483b2269"
     },
     {
       "relative_path": "spatial_metrics.py",
@@ -340,45 +375,31 @@
     },
     {
       "relative_path": "spatial_smoothing.py",
-      "sha256": "2e63eb30b33d63ba9ee8be195e85c326663e82fa5ccfe1873cda6e214eba2f6e"
+      "sha256": "d06551c357ca281832248ae04b2997030fd45ff91b4fd173453718856fdedeae"
     },
     {
       "relative_path": "spatialtip.py",
-      "sha256": "7146c502fb2ce0cd2cfcebe1be95333755590e7d65d9f233a53f763fa47cd2e1"
+      "sha256": "6177ed16a1cd82bcff7491762e6db099a99786ef5f024c7d30da61048d1396d2"
     },
     {
       "relative_path": "spatialtip_init.py",
-      "sha256": "5ecf6a6b2299a6cc6a5e5b86f95b2e3abcba7084e6b74d7ff4331ca1b5903179"
+      "sha256": "aaeab43df4743a898a1c7170058dea073def989d4d71b1e8175ffa1ba438f883"
     },
     {
       "relative_path": "spatialtip_model.py",
-      "sha256": "3db0c80112803b77ae032179686c831e264f4191f60c9fa147001301f4f03cc9"
-    },
-    {
-      "relative_path": "spatialtip_edm.py",
-      "sha256": "87a0f5950a5eededac86a2f798d674d012700d72ca1a137a01483e46d54af1ad"
-    },
-    {
-      "relative_path": "spatialtip_edm_init.py",
-      "sha256": "3ea9b40145ef03405ad06635e1ac9b70827b45a91aa901581cc613a7a2a42585"
-    },
-    {
-      "relative_path": "spatialtip_edm_model.py",
-      "sha256": "0439a3462448b3355de96adc66582b34cab9cddcd80bd0268ad845cdf6279507"
+      "sha256": "1d42a1808327978120abfc67c66f4fa6055e00b2c17cfb1f2bba22d94f063e29"
     },
     {
       "relative_path": "train.py",
-      "sha256": "8a501e19996baef2ae821365bf9171d25d1f60eb32a0c93dede351a3f7437ca4"
+      "sha256": "c0c583a8c09941650e2d8d2a250b8aa2fd0f7ac3d1c4fa52637bfad26a47c011"
     },
     {
       "relative_path": "utils.py",
-      "sha256": "555146263035fc7b75e0f670e4a6e8b655147cceb4503e123ec8dd3f15880c33"
+      "sha256": "96475bf8001a75137e5878f250344b8dbc2312c183a3c93d6040a279081f4372"
     }
   ],
   "revision_source_root": "spatialTIP research workspace",
   "revision_added_files": [
-    "dataset_edm.py",
-    "evaluate_edm.py",
     "experiments/edm/evaluate_baseline_false_positive.py",
     "experiments/edm/evaluate_cross_section_zero_proxy.py",
     "experiments/edm/evaluate_layer_marker_distortion.py",
@@ -391,13 +412,21 @@
     "experiments/edm/run_reference_pilot.R",
     "experiments/edm/run_stlearn.py",
     "experiments/edm/run_uploaded_graph_baselines.py",
-    "experiments/cross_tissue/run_organ_entry.py",
     "finetune_edm.py",
-    "impute_edm.py",
+    "recovery_metrics.py",
+    "result_paths.py",
+    "scFoundation/__init__.py",
+    "scFoundation/model/OS_scRNA_gene_index.19264.tsv",
+    "scFoundation/model/__init__.py",
+    "scFoundation/model/load.py",
+    "scFoundation/model/pretrainmodels/__init__.py",
+    "scFoundation/model/pretrainmodels/mae_autobin.py",
+    "scFoundation/model/pretrainmodels/performer.py",
+    "scFoundation/model/pretrainmodels/reversible.py",
+    "scFoundation/model/pretrainmodels/select_model.py",
+    "scFoundation/model/pretrainmodels/transformer.py",
     "spatial_metrics.py",
-    "spatial_smoothing.py",
-    "spatialtip_edm.py",
-    "spatialtip_edm_init.py",
-    "spatialtip_edm_model.py"
-  ]
+    "spatial_smoothing.py"
+  ],
+  "checksum_basis": "SHA-256 of published Git blobs before any checkout line-ending conversion. This manifest excludes itself."
 }

@@ -6,7 +6,7 @@ import numpy as np,pandas as pd,scanpy as sc
 from scipy.sparse import csr_matrix,load_npz
 ROOT=Path(__file__).resolve().parents[2]; MIST=ROOT.parent/'baselines/MIST'; sys.path[:0]=[str(MIST),str(ROOT)]
 from experiments.edm.prepare import materialize
-from experiments.edm.metrics import recovery_metrics
+from recovery_metrics import recovery_metrics
 from ReST import ReST
 
 def dense(x): return x.toarray() if hasattr(x,'toarray') else np.asarray(x)

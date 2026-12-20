@@ -2,11 +2,12 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader
-from spatialtip_edm_model import stGPTModel
+from spatialtip_model import SpatialTIPModel
 import argparse
 import os
+from result_paths import edm_config, result_dir
 import torch.distributed as dist
-from dataset_edm import stGPTData
+from dataset import SpatialTIPData
 from scBERT.utils import CosineAnnealingWarmupRestarts
 from utils import cleanup, AvgMeter, get_lr, get_reduced, Cal_Spatial_Net, mlm_mask, tokenize_batch
 import torch.nn.functional as F
@@ -24,26 +25,26 @@ parser = argparse.ArgumentParser(description='Test model')
 parser.add_argument('--batch_size', type=int, default=32, help='input batch size for training')
 parser.add_argument('--num_workers', type=int, default=8, help='number of workers for data loader')
 parser.add_argument('--keep_partial_train_batch', action='store_true', help='Keep the final equal-size per-rank partial batch for small DDP datasets')
-parser.add_argument('--save_dir', type=str, default='stgptmodel', help='model saving directory')
+parser.add_argument('--save_dir', help='override the EDM fine-tuning output directory')
 parser.add_argument('--epochs', type=int, default=60, help='number of epochs to train')
 parser.add_argument('--learning_rate', type=float, default=1e-4, help='learning rate')
-parser.add_argument('--seed', type=int, default=2024, help='random seed')
+parser.add_argument('--seed', type=int, help='training seed (default: 2024)')
 parser.add_argument('--train_mask_prob', type=float, default=0.6, help='train mask prob')
 parser.add_argument('--validation_mask_prob', type=float, default=0.6, help='fixed validation nonzero corruption rate for comparable FT sensitivity')
 parser.add_argument('--zero_mask_prob', type=float, default=0.05, help='training mask probability for zero values')
 parser.add_argument('--validation_zero_mask_prob', type=float, default=0.05, help='fixed validation mask probability for zero values')
 parser.add_argument('--contrastive_weight', type=float, default=0.5, help='FT contrastive loss weight')
-parser.add_argument('--test_mask_prob', type=float, default=0.2, help='test mask prob')
+parser.add_argument('--test_mask_prob', type=float, help='prepared mask ratio')
 parser.add_argument('--replace_prob', type=float, default=1.0, help='replace prob')
 parser.add_argument('--world_size', type=int, default=4, help='number of processes for distributed training')
-parser.add_argument('--finetune_sample', type=str, default='MISC1', help='finetune sample')
+parser.add_argument('--finetune_sample', help='finetune sample')
 parser.add_argument('--tissue_type', type=int, default=5, help='tissue type, default for healthy') 
 parser.add_argument('--vocab_size', type=int, default=20938, help='total gene number, default for healthy')
 parser.add_argument('--max_seq_len', type=int, default=6001, help='gene number in one spot, plus one for [cls] token, default for healthy')
 parser.add_argument('--adata_path', required=True)
 parser.add_argument('--patches_path', required=True)
-parser.add_argument('--vocabulary_path', default='hest_data/vocabulary_healthy_sonnet.json')
-parser.add_argument('--checkpoint_path', required=True)
+parser.add_argument('--vocabulary_path', default='hest_data/vocabulary_healthy_3k.json')
+parser.add_argument('--checkpoint_path', default='spatialtip_model/spatialtip_hest_healthy_3k.pt')
 parser.add_argument('--heldout_path', required=True)
 parser.add_argument('--resize_images', action='store_true', help='Resize native HD patches to 224 with bilinear interpolation')
 parser.add_argument('--max_steps', type=int, default=None)
@@ -98,7 +99,7 @@ def data_mask(data, mask_prob=0.15, relpace_prob=0.9, mask_token_id=-1, mask_ign
 
 def data_loader_fn(args, test_samples, test_mask_prob):
 
-    hest_dataset = stGPTData(adata_path=args.adata_path,
+    hest_dataset = SpatialTIPData(adata_path=args.adata_path,
                                 patches_path=args.patches_path, 
                                 vocabulary_path=args.vocabulary_path, heldout_path=args.heldout_path, resize_images=args.resize_images)
 
@@ -206,6 +207,18 @@ def test_epoch(model, test_loader, args, neighbors=None, scaler=None):
 def main():
     print('Start finetuning!')
     args = parser.parse_args()
+    config = edm_config(args.adata_path)
+    args.finetune_sample = args.finetune_sample or config.get('sample', 'MISC1')
+    if args.test_mask_prob is None:
+        args.test_mask_prob = config.get('ratio', 0.2)
+    # Use the prepared mask seed for the directory without changing the training RNG.
+    output_seed = args.seed if args.seed is not None else config.get('seed', 2024)
+    if args.seed is None:
+        args.seed = 2024
+    if not args.save_dir:
+        args.save_dir = result_dir('edm', args.finetune_sample, output_seed, args.test_mask_prob)
+        if args.run_mode != 'formal':
+            args.save_dir = os.path.join(args.save_dir, args.run_mode)
     if args.run_mode == 'smoke':
         args.epochs = 1
         args.max_steps = min(args.max_steps or 2, 2)
@@ -246,21 +259,20 @@ def main():
 
     train_loader, test_loader = data_loader_fn(args, test_sample, test_mask_prob)
     
-    model = stGPTModel(vision_model='vit_large_patch16_224', 
-                       vocab_size=args.vocab_size, 
-                       max_seq_len=args.max_seq_len, 
-                       tissue_type=args.tissue_type,
-                       vision_checkpoint=None,
-                       use_vision=True,
-                       use_tissue=True,
-                       contrastive_weight=args.contrastive_weight).cuda(current_device)
+    model = SpatialTIPModel(vision_model='vit_large_patch16_224',
+                            vocab_size=args.vocab_size,
+                            max_seq_len=args.max_seq_len,
+                            tissue_type=args.tissue_type,
+                            vision_checkpoint=None,
+                            contrastive_weight=args.contrastive_weight).cuda(current_device)
 
 
     model_path = args.checkpoint_path
 
     print('Model Path:', model_path)
     stat_dict = torch.load(model_path, map_location='cpu')
-    model.load_state_dict({k.removeprefix('module.'):v for k,v in stat_dict.items()}, strict=True)
+    stat_dict = {k.removeprefix('module.').replace('stGPT.', 'spatialtip.', 1): v for k, v in stat_dict.items()}
+    model.load_state_dict(stat_dict, strict=True)
     del stat_dict
 
     model = DDP(model, device_ids=[current_device], find_unused_parameters=True)
@@ -310,7 +322,7 @@ def main():
             
             os.makedirs(args.save_dir, exist_ok=True)
             if is_master and not args.skip_save:
-                torch.save(model.module.state_dict(), os.path.join(args.save_dir, 'spavlm_hest_healthy_' + test_sample + '_finetune.pt'))
+                torch.save(model.module.state_dict(), os.path.join(args.save_dir, 'finetune.pt'))
             if is_master:
                 print("Best validation loss: {}; checkpoint saved: {}".format(best_loss, not args.skip_save))
 

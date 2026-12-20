@@ -214,4 +214,3 @@ dependencies:
       - zope-deprecation==5.0
       - zope-interface==7.1.1
       - zope-sqlalchemy==3.1
-prefix: /root/miniconda3/envs/spatialtip

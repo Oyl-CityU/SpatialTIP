@@ -14,7 +14,7 @@ import torch
 from scipy.sparse import csr_matrix, load_npz
 ROOT=Path(__file__).resolve().parents[2]; BASELINES=ROOT.parent/'baselines'
 sys.path.insert(0,str(ROOT))
-from experiments.edm.metrics import recovery_metrics
+from recovery_metrics import recovery_metrics
 from experiments.edm.prepare import materialize
 
 def dense(x): return x.toarray() if hasattr(x,'toarray') else np.asarray(x)

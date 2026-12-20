@@ -27,6 +27,7 @@ def spatial_neighbors(coordinates, radius=150, n_neighbors=None):
     return graph
 
 def average_pool(expression, neighbors):
+    """Average each spot with its neighbors using the same unmodified input for all rows."""
     source = expression.toarray() if hasattr(expression, 'toarray') else np.asarray(expression)
     result = np.empty(source.shape,dtype=np.result_type(source.dtype,np.float32))
     for i in range(len(source)):

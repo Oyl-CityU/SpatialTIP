@@ -7,7 +7,7 @@ from scipy.sparse import csr_matrix,load_npz
 from sklearn.decomposition import PCA
 ROOT=Path(__file__).resolve().parents[2]; STLEARN=ROOT.parent/'baselines/stlearn'; sys.path[:0]=[str(STLEARN),str(ROOT)]
 from experiments.edm.prepare import materialize
-from experiments.edm.metrics import recovery_metrics
+from recovery_metrics import recovery_metrics
 
 def dense(x): return x.toarray() if hasattr(x,'toarray') else np.asarray(x)
 def morphology(adata,sample,batch_size):

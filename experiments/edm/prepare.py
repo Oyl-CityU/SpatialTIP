@@ -117,7 +117,7 @@ def main():
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument('--gene-effects', type=Path, help='Frozen training-derived effect JSON')
     g.add_argument('--training-inputs', type=Path, nargs='+', help='Only the matching pretrained model training input panels')
-    p.add_argument('--ratio', type=float, default=.4)
+    p.add_argument('--mask_ratio', '--ratio', dest='ratio', type=float, default=.4)
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--output', type=Path)
     a = p.parse_args()

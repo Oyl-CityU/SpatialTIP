@@ -1,5 +1,34 @@
 # Original implementation and revision additions
 
+## Shared dataset, model, inference and evaluation
+
+`dataset.py` now matches decoded patch barcodes and supports optional held-out labels
+and image resizing. Uniform masks are generated after alignment. All inference paths
+now use `impute.py` and mask zeros. Use `--mask_ratio` for uniform-mask paths
+or pass the prepared EDM input with `--adata_path`. Inference processes the
+full aligned input. These changes can affect ordinary inference and the spot
+set. Historical results have not been recomputed.
+
+The shared tissue encoder uses a zero vector for unknown organs (`-1`).
+The clustering notebook reads the ordinary inference output directly.
+The default healthy vocabulary is `hest_data/vocabulary_healthy_3k.json`.
+The three fine-tuning scripts and ordinary inference default to the Zenodo healthy
+checkpoint. New pretraining runs write the same filename under `spatialtip_model/retrained/`.
+Recovery evaluation and baseline adapters share `recovery_metrics.py`.
+
+Default result paths now separate standard, uniform and EDM runs by seed and
+sample, with the mask ratio included for masked runs. The three fine-tuning
+scripts write `finetune.pt` and use `--checkpoint_path` for pretrained input.
+Use explicit paths for older checkpoints and predictions. Existing files
+have not been moved.
+
+All fine-tuning scripts use the same SpatialTIP model. Negative EDM labels exclude
+held-out test entries from the reconstruction loss. The original mean reduction
+and separate fine-tuning policies remain in place. The shared `evaluate.py` reads
+both mask formats and writes only the six final recovery metrics in one CSV row.
+
+## Earlier release notes
+
 Updated 2026-11-14. Baseline: https://github.com/Yoyiming/SpatialTIP/tree/d2d076f0f2aa5195df926bbf916b83976a22d529
 
 All 46 original public files remain. The four original fine-tuning/inference scripts
@@ -16,7 +45,7 @@ optional HD image resizing. No dedicated ablation, raw-control, sensitivity or
 gene-sparsity experiment runners are included.
 
 The EDM scientific implementations were taken from the actual research scripts.
-Release adaptations remove an unused scFoundation wildcard import, expose the
+Release adaptations expose the
 preparation source paths and training-only gene-effect inputs, use project-relative
 baseline paths, remove the ablation CLI, provide annotation assembly from original
 DLPFC labels and optional prediction-path manifests. The proxy driver retains the
@@ -32,5 +61,9 @@ and historical result reproduction have not been rerun. The documented historica
 corrected healthy checkpoint is not silently replaced with the archived original one.
 
 This update contains the author-selected revision experiment code and spatial-smoothing alignment.
+
+The 2026-12-20 update includes the scFoundation loader imported by `utils.py`,
+its model definitions and its gene index. The original SpatialTIP import and
+training and inference code are unchanged.
 
 Author-authorized spatial-smoothing alignment: all SpatialTIP output paths now share spatial_smoothing.py. The original evaluator and notebook now pool synchronously from the fixed completed matrix; the notebook assembly now preserves observed nonzeros and fills zeros. Radius/KNN graph is undirected and includes self. This supersedes the unchanged-evaluation statements above for these specific steps. Historical metrics were not rerun.

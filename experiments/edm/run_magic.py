@@ -5,7 +5,7 @@ import numpy as np,pandas as pd,scanpy as sc
 import scanpy.external as sce
 from scipy.sparse import load_npz
 from experiments.edm.prepare import materialize,digest
-from experiments.edm.metrics import recovery_metrics
+from recovery_metrics import recovery_metrics
 ROOT=Path(__file__).resolve().parents[2]
 def dense(x):return x.toarray() if hasattr(x,'toarray') else np.asarray(x)
 def main():

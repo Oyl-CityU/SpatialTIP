@@ -44,12 +44,9 @@ Metrices/
 # Research workspace material excluded from this source release
 experiments/*
 !experiments/edm/
-!experiments/cross_tissue/
 experiments/edm/*
-experiments/cross_tissue/*
 !experiments/edm/*.py
 !experiments/edm/*.R
-!experiments/cross_tissue/run_organ_entry.py
 baselines/
 baseline_extensions/
 ablation*/

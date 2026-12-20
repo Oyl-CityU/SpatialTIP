@@ -1,7 +1,3 @@
-# Current original-logic release
-
-The original scBERT dependency tree and its LICENSE are restored. The notice below records the earlier reorganized release and is retained as historical attribution.
-
 # Third-party notices
 
 The SpatialTIP source release retains the Apache License 2.0 in [LICENSE](LICENSE). The following adapted components retain their upstream attribution. External model weights are not included in this source release.
@@ -21,9 +17,11 @@ The BERT classes used by SpatialTIP are adapted from the Hugging Face Transforme
 
 The upstream reference identifies the implementation family and license; it does not assert that the original SpatialTIP adaptation was copied from this exact Transformers release.
 
-## scFoundation: auto-discretization embedding
+## scFoundation embedding and model loader
 
-SpatialTIP's `AutoDiscretizationEmbedding2` adapts the continuous-expression embedding in scFoundation's `model/pretrainmodels/mae_autobin.py`. SpatialTIP adds its own defaults and normalization and does not include the scFoundation model loader or pretrained model weights.
+SpatialTIP's `AutoDiscretizationEmbedding2` adapts the continuous-expression embedding in scFoundation's `model/pretrainmodels/mae_autobin.py`. SpatialTIP adds its own defaults and normalization.
+
+The `scFoundation/model` directory includes the loader imported by `utils.py`, its required model definitions, and the gene index from the research code. The loader imports pandas and resolves the gene index relative to its own file. The headers in `performer.py` and `reversible.py` credit [scBERT](https://github.com/TencentAILabHealthcare/scBERT). See also [scBERT's license](scBERT/LICENSE).
 
 - Upstream source: [scFoundation, commit 397631c495eddf9ad6644fc00c6ea8139e651245](https://github.com/biomap-research/scFoundation/blob/397631c495eddf9ad6644fc00c6ea8139e651245/model/pretrainmodels/mae_autobin.py).
 - License: Apache License 2.0; see [upstream LICENSE](https://github.com/biomap-research/scFoundation/blob/397631c495eddf9ad6644fc00c6ea8139e651245/LICENSE) and this release's [LICENSE](LICENSE).
@@ -33,7 +31,7 @@ SpatialTIP's `AutoDiscretizationEmbedding2` adapts the continuous-expression emb
   Copyright 2023 BioMap (Beijing) Intelligence Technology Limited
   ```
 
-The scFoundation upstream documentation distinguishes its source-code license from its model-weights license. This release distributes only the adapted embedding source described above.
+The [scFoundation project](https://github.com/biomap-research/scFoundation) documents separate terms for its model weights. This repository includes no scFoundation weights.
 
 ## External dependencies and vision weights
 
@@ -41,4 +39,6 @@ PyTorch, Transformers, timm, and other packages are installed as dependencies ra
 
 ## scBERT
 
-The scBERT source tree and model weights are not included in this release. This release does not copy `scBERT/utils.py` or rely on importing `scBERT` for its learning-rate schedule. The scBERT code included in the older public SpatialTIP tree carried a separate GPLv3 license and is not covered by SpatialTIP's Apache license.
+The repository includes [scBERT](scBERT/) source code and its [GPLv3 license](scBERT/LICENSE).
+Training and fine-tuning import `CosineAnnealingWarmupRestarts` from `scBERT/utils.py`.
+The release excludes scBERT model weights.

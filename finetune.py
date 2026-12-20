@@ -5,6 +5,7 @@ from torch.utils.data import DataLoader
 from spatialtip_model import SpatialTIPModel
 import argparse
 import os
+from result_paths import result_dir
 import torch.distributed as dist
 from dataset import SpatialTIPData
 from scBERT.utils import CosineAnnealingWarmupRestarts
@@ -21,7 +22,8 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 parser = argparse.ArgumentParser(description='Test model')
 parser.add_argument('--batch_size', type=int, default=32, help='input batch size for training')
 parser.add_argument('--num_workers', type=int, default=8, help='number of workers for data loader')
-parser.add_argument('--save_dir', type=str, default='spatialtip_model', help='model saving directory')
+parser.add_argument('--save_dir', help='override the standard fine-tuning output directory')
+parser.add_argument('--checkpoint_path', default='spatialtip_model/spatialtip_hest_healthy_3k.pt')
 parser.add_argument('--epochs', type=int, default=60, help='number of epochs to train')
 parser.add_argument('--learning_rate', type=float, default=1e-4, help='learning rate')
 parser.add_argument('--seed', type=int, default=2024, help='random seed')
@@ -133,7 +135,8 @@ def main():
 
     model = SpatialTIPModel(vision_model='vit_large_patch16_224').cuda(current_device)
 
-    model_path = os.path.join(args.save_dir, 'spatialtip_hest_healthy_3k.pt')
+    model_path = args.checkpoint_path
+    save_dir = args.save_dir or result_dir('standard', test_sample, args.seed)
     print('Model Path:', model_path)
     stat_dict = torch.load(model_path, map_location='cpu')
 
@@ -187,8 +190,8 @@ def main():
             best_loss = val_loss
             best_epoch = epoch + 1
             
-            os.makedirs(args.save_dir, exist_ok=True)
-            torch.save(model.module.state_dict(), os.path.join(args.save_dir, 'spatialtip_hest_healthy_' + test_sample + '_finetune.pt'))
+            os.makedirs(save_dir, exist_ok=True)
+            torch.save(model.module.state_dict(), os.path.join(save_dir, 'finetune.pt'))
             print("Saved Best Model! Loss: {}".format(best_loss))
 
         dist.barrier()

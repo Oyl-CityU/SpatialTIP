@@ -57,9 +57,11 @@ class TissueEncoder(nn.Module):
         self.enc_norm = nn.LayerNorm(embedding_dim)
 
     def forward(self, x: Tensor) -> Tensor:
-        x = self.embedding(x)  # (batch, embsize)
-        x = self.enc_norm(x)
-        return x
+        # Tissue ID -1 denotes an unseen organ. Zero its feature after normalization.
+        if (x < -1).any() or (x >= self.embedding.num_embeddings).any():
+            raise ValueError('Invalid tissue code')
+        features = self.enc_norm(self.embedding(x.clamp_min(0)))
+        return features.masked_fill((x == -1).unsqueeze(-1), 0)
     
 
 class AutoDiscretizationEmbedding2(nn.Module):
@@ -846,7 +848,8 @@ class BertLMHeadModel(BertPreTrainedModel):
         lm_loss = None
         if labels is not None:
             labels = labels.contiguous()
-            mask = (gene_exp == -1)  # -1代表mask
+            # Negative labels mark evaluation holdouts excluded from reconstruction.
+            mask = (gene_exp == -1) & (labels >= 0)
             prediction_scores = prediction_scores[:, 1:]
             mask_prediction_scores = prediction_scores * mask
             mask_labels = labels * mask

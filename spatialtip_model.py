@@ -14,10 +14,14 @@ from utils import is_dist_avail_and_initialized
 
 
 class SpatialTIPModel(SpatialTIPBase):
-    def __init__(self, vision_model, img_size=224, patch_size=16, hidden_size=512):
+    def __init__(self, vision_model, img_size=224, patch_size=16, hidden_size=512,
+                 vocab_size=20938, max_seq_len=6001, tissue_type=5,
+                 vision_checkpoint="uni/checkpoints/pytorch_model.bin", contrastive_weight=0.5):
         super().__init__()
+        self.contrastive_weight = contrastive_weight
 
-        self.vision_encoder = self.init_vision_encoder(vision_model, img_size, patch_size)
+        self.vision_encoder = self.init_vision_encoder(vision_model, img_size, patch_size,
+                                                       vision_checkpoint=vision_checkpoint)
         for param in self.vision_encoder.patch_embed.parameters():
             param.requires_grad = False
         
@@ -39,7 +43,7 @@ class SpatialTIPModel(SpatialTIPBase):
         for param in self.vision_encoder.head.parameters():
             param.requires_grad = False    
        
-        self.spatialtip = self.init_spatialtip()
+        self.spatialtip = self.init_spatialtip(vocab_size, max_seq_len, tissue_type)
 
         self.vision_proj = nn.Linear(self.vision_encoder.num_features, hidden_size)
         self.vision_norm = nn.LayerNorm(hidden_size)
@@ -148,7 +152,7 @@ class SpatialTIPModel(SpatialTIPBase):
         
         if mode == 'train':
             loss_lm = lm_output.loss
-            loss = loss_lm + 0.5 * loss_isc
+            loss = loss_lm + self.contrastive_weight * loss_isc
             return loss
         elif mode == 'test' and output_cls:
             return lm_output.logits, lm_output.hidden_states
@@ -156,5 +160,3 @@ class SpatialTIPModel(SpatialTIPBase):
             return lm_output.logits, lm_output.attentions
         else:
             return lm_output.logits
-        
-        
