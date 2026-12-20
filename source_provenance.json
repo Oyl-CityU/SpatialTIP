@@ -15,7 +15,6 @@
     "environment.yml",
     "evaluate.py",
     "finetune.py",
-    "finetune_masked.py",
     "impute.py",
     "spatial_domain_clustering.ipynb",
     "spatialtip.py",
@@ -35,7 +34,7 @@
     "requirements.txt",
     "runtime.py"
   ],
-  "executable_changes": "Shared dataset, model, inference and final recovery evaluation. One upstream inference script was consolidated and a redundant vocabulary was removed. Fine-tuning policies are separate. Historical outputs were not recomputed.",
+  "executable_changes": "Shared dataset, model, fine-tuning, inference and final recovery evaluation. Standard and Uniform use the EDM training and validation policy. Both mask formats exclude held-out targets. Historical results were not recomputed.",
   "validation": [
     "Python and notebook AST parsing",
     "Nine EDM comparisons against actual experimental function",
@@ -49,7 +48,8 @@
     "Clustering notebook run on synthetic panels with a stand-in for R mclust. README example flags checked against the script argument definitions.",
     "Zenodo 24190198 archive MD5, both checkpoint SHA-256 values, vocabulary and tissue mappings, embedding shapes and default checkpoint paths checked.",
     "Compared evaluation, clustering and shared pooling with the original EDM radius mean on 3,460 MISC1 coordinates and synthetic expression, including shuffled spot order. Checked inference output paths.",
-    "Checked fine-tuning paths, 20 unique inference paths and separate Uniform/EDM six-metric CSVs with synthetic CPU fixtures. Verified the new clustering input with an R mclust stand-in."
+    "Checked fine-tuning paths, 20 unique inference paths and separate Uniform/EDM six-metric CSVs with synthetic CPU fixtures. Verified the new clustering input with an R mclust stand-in.",
+    "Unified fine-tuning on synthetic H5AD/HDF5 with a CPU stand-in model and simulated single-rank CUDA/DDP calls. Compared Uniform masks against the earlier generator and two epochs of inputs, targets, losses and optimizer updates against the earlier EDM loop. Checked partial validation batches and README commands."
   ],
   "not_validated": [
     "Full CUDA execution",
@@ -107,7 +107,7 @@
     },
     {
       "relative_path": "CHANGES_FROM_INITIAL.md",
-      "sha256": "38b2db8494e4f057052feaa5bfc95989c13feb06d23ce78012f3609d97b505c5"
+      "sha256": "d0f7ad7550dfaefd9b80449bffc7856d26a943c37ab893a274856be615fed4c5"
     },
     {
       "relative_path": "DLPFC/151507/151507_truth.txt",
@@ -163,7 +163,7 @@
     },
     {
       "relative_path": "README.md",
-      "sha256": "e56ba755407c52e6ad154a476b0f7174a7fd16764ccd421516bf23449f52d2e3"
+      "sha256": "2b3f2bba5931f4410ed04873a4e6612b486dfa275fbf3a71058c99f06485f122"
     },
     {
       "relative_path": "THIRD_PARTY_NOTICES.md",
@@ -171,7 +171,7 @@
     },
     {
       "relative_path": "dataset.py",
-      "sha256": "56db54e276596c182c2116932f4942a58b59b1711dabe2c7e5ae11215487e8c0"
+      "sha256": "55db40b56f1d3e2e2fe86029cf9a7c0df16de8ce578f79332caaea4ed9252b65"
     },
     {
       "relative_path": "environment.yml",
@@ -231,15 +231,7 @@
     },
     {
       "relative_path": "finetune.py",
-      "sha256": "c97bdfb8d33903e14638de1c043d61b744144ca0f257f1b7f641c421add4d293"
-    },
-    {
-      "relative_path": "finetune_edm.py",
-      "sha256": "1c49c8bf363797c43591dcc05d6dafff96685d604f50e43a8178e75d08f10945"
-    },
-    {
-      "relative_path": "finetune_masked.py",
-      "sha256": "e57b9bf884245a7f8aa50ea3fa57a461aec77ab5d5ad906f04e191adb1956cbe"
+      "sha256": "d917790ed4f14169a0c41c7ad4c2e57276770f9e9af64fb602b3d1a662b68b7c"
     },
     {
       "relative_path": "hest_data/tissue_dict_cancer.json",
@@ -412,7 +404,6 @@
     "experiments/edm/run_reference_pilot.R",
     "experiments/edm/run_stlearn.py",
     "experiments/edm/run_uploaded_graph_baselines.py",
-    "finetune_edm.py",
     "recovery_metrics.py",
     "result_paths.py",
     "scFoundation/__init__.py",

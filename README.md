@@ -50,7 +50,7 @@ The scFoundation loader imported by `utils.py` is included in `scFoundation/mode
 Its Python dependencies are listed in `environment.yml`. SpatialTIP does not
 require a separate scFoundation checkpoint.
 
-For pretraining and the original standard and uniform fine-tuning scripts, place the UNI ViT-L weights at
+For pretraining from scratch, place the UNI ViT-L weights at
 ```
 uni/checkpoints/pytorch_model.bin
 ```
@@ -68,7 +68,7 @@ those in the weight archive. The healthy checkpoint is the default for
 fine-tuning and ordinary inference. For cancer inference, pass
 `--checkpoint_path spatialtip_model/spatialtip_hest_cancer_3k.pt` with the cancer
 vocabulary and model sizes listed below.
-Inference and EDM fine-tuning load the vision encoder from the complete SpatialTIP checkpoint.
+Inference and fine-tuning load the vision encoder from the complete SpatialTIP checkpoint.
 Always use the exact gene IDs and tissue IDs associated with the checkpoint.
 
 ## Data Preparation
@@ -168,9 +168,10 @@ torchrun --nproc_per_node=4 train.py \
 
 ### 2. Fine-tuning
 
-Each mode has its own default result directory. The three fine-tuning scripts
-read the healthy Zenodo checkpoint from `spatialtip_model/spatialtip_hest_healthy_3k.pt`
-unless you supply `--checkpoint_path`. The `--save_dir` option only controls output.
+All three modes use `finetune.py` and the complete SpatialTIP checkpoint. The
+default checkpoint is `spatialtip_model/spatialtip_hest_healthy_3k.pt`.
+Use `--checkpoint_path` to select a different input and `--save_dir` to change
+the output directory.
 
 | Mode | Default result directory |
 |---|---|
@@ -180,7 +181,7 @@ unless you supply `--checkpoint_path`. The `--save_dir` option only controls out
 
 Fine-tuning writes `finetune.pt`, inference writes `prediction.h5ad` and masked
 evaluation writes `evaluation_metrics.csv`. Use the same sample, seed and mask
-ratio throughout a run. The EDM smoke and pilot modes use their own subdirectories.
+ratio throughout a run. Smoke and pilot runs use their own subdirectories.
 Reusing the same settings replaces the corresponding outputs. When comparing
 checkpoints, give each run separate output paths.
 
@@ -190,31 +191,42 @@ Fine-tune on **original unmasked data** for general adaptation to a specific sam
 
 ```bash
 torchrun --nproc_per_node=4 finetune.py \
-    --finetune_sample MISC5 \
+    --sample MISC5 \
     --epochs 60 \
     --train_mask_prob 0.6 \
     --batch_size 32
 ```
 
-#### Masked Fine-tuning (`finetune_masked.py`)
-
-Fine-tune on **artificially masked data** for imputation evaluation. This mode:
-1. Randomly masks a portion of expressed genes (specified by `--test_mask_prob`)
-2. Saves the mask for later evaluation
-3. Trains the model to predict masked values
+#### Uniform-mask fine-tuning
 
 ```bash
-torchrun --nproc_per_node=4 finetune_masked.py \
-    --finetune_sample MISC1 \
-    --test_mask_prob 0.2 \
-    --epochs 30
+torchrun --nproc_per_node=4 finetune.py \
+    --sample MISC1 \
+    --mask_ratio 0.2 \
+    --epochs 60
 ```
 
-| Mode | Script | Data | Use Case |
-|------|--------|------|----------|
-| Standard | `finetune.py` | Original data | General adaptation |
-| Uniform | `finetune_masked.py` | Uniformly masked data | Imputation evaluation |
-| EDM | `finetune_edm.py` | Prepared input and boolean mask | Imputation evaluation |
+| Mode | Arguments to `finetune.py` | Evaluation holdouts |
+|---|---|---|
+| Standard | `--sample MISC5` | None |
+| Uniform | `--sample MISC1 --mask_ratio 0.2` | Generated from expressed genes after patch alignment |
+| [EDM](#edm-preparation-and-recovery) | `--adata_path MASK_FOLDER/input.h5ad --heldout_path MASK_FOLDER/heldout.npz` | Read from the prepared mask |
+
+For Uniform, supply the original panel. The script saves the masked H5AD and
+numeric keep mask for inference and evaluation. For EDM, `--heldout_path` selects
+the prepared mask even when `--mask_ratio` is supplied. The aliases
+`--finetune_sample` and `--test_mask_prob` remain available.
+
+Both masked modes hide evaluation targets during training and validation. Their
+input is `-1` and their label is `-2`, excluding them from dynamic masking and
+reconstruction loss. Intrinsic zeros remain eligible for dynamic masking.
+All modes use a seeded 80/20 split and repeatable validation masks. Validation
+retains the final partial batch. The default is a full run
+of up to 60 epochs. Use `--run_mode smoke` for a two-step check without saving
+weights. Use `--keep_partial_train_batch` on small panels.
+
+Historical Uniform runs could select hidden entries as zero targets. The revised
+supervision and validation policy can change the selected checkpoint and metrics.
 
 ### 3. Gene Imputation
 
@@ -370,8 +382,6 @@ SpatialTIP/
 │
 ├── train.py                   # Pretraining script
 ├── finetune.py                # Fine-tuning script
-├── finetune_masked.py          # Fine-tuning with uniform masking
-├── finetune_edm.py             # Fine-tuning with EDM
 │
 ├── impute.py                  # Ordinary, uniform-mask and EDM imputation
 ├── evaluate.py                # Final imputation evaluation
@@ -431,7 +441,7 @@ Use each SpatialTIP checkpoint with its exact original gene-to-ID vocabulary and
 ## Revision experiment code
 
 All runs share the dataset, model and inference code. Uniform and EDM recovery
-use the same evaluator. Mask preparation and fine-tuning supervision remain separate.
+use the same evaluator. They generate masks separately and use the same fine-tuning policy.
 Run commands from the repository root. GPU training/inference
 requires the original CUDA environment and FlashAttention; CPU checks do not validate GPU runs.
 
@@ -460,8 +470,8 @@ To reproduce existing results, the source gene/spot axes, normalization and froz
 effects must match the experimental input version; a different processed panel is a new run.
 
 ```bash
-torchrun --standalone --nproc_per_node=4 finetune_edm.py \
-  --run_mode formal --finetune_sample MISC1 --seed 42 --test_mask_prob 0.4 \
+torchrun --standalone --nproc_per_node=4 finetune.py \
+  --sample MISC1 --seed 42 --mask_ratio 0.4 \
   --adata_path MASK_FOLDER/input.h5ad --heldout_path MASK_FOLDER/heldout.npz \
   --patches_path hest_data/st/patches/MISC1.h5 \
   --checkpoint_path spatialtip_model/spatialtip_hest_healthy_3k.pt
@@ -479,10 +489,9 @@ Replace uppercase paths with actual files. The EDM `--heldout_path` points to
 fine-tuning and validation, its input is the mask token (`-1`) and its label
 is `-2`, which excludes it from reconstruction loss. Inference only needs the
 prepared expression matrix and the usual model and image inputs. Uniform files
-use the opposite convention (`0` marks a held-out entry). The uniform fine-tuner
-treats these entries as zeros, so dynamic masking can select them as zero targets.
+use the opposite convention (`0` marks a held-out entry). The dataset converts
+this keep mask to the same boolean holdout representation used for EDM.
 
-Only `finetune_edm.py` needs `--run_mode formal` for full fine-tuning. Its default is smoke mode.
 For EDM inference, the prepared `input.h5ad` already contains the mask. Omit `--mask_ratio`
 in `impute.py` and pass it to preparation and evaluation. Preparation also accepts `--ratio`.
 Pass the actual model's

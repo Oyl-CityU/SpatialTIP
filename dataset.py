@@ -38,9 +38,10 @@ class SpatialTIPData(torch.utils.data.Dataset):
         vocabulary_path: Path to the JSON file containing gene vocabulary mapping.
         heldout_path: Optional boolean NPZ mask with True for held-out entries.
         resize_images: Resize patches to 224 x 224 before normalization.
+        uniform_mask: Read a numeric Uniform keep mask instead (0 means held out).
     """
 
-    def __init__(self, adata_path, patches_path, vocabulary_path, heldout_path=None, resize_images=False):
+    def __init__(self, adata_path, patches_path, vocabulary_path, heldout_path=None, resize_images=False, uniform_mask=False):
         self.adata = sc.read_h5ad(adata_path)
         self.patches_h5 = h5py.File(patches_path, 'r')
         self.patch_index = patch_index(self.patches_h5)
@@ -62,6 +63,10 @@ class SpatialTIPData(torch.utils.data.Dataset):
         if heldout_path is not None:
             from scipy.sparse import load_npz
             self.heldout = load_npz(heldout_path).toarray()
+            if uniform_mask:
+                if self.heldout.dtype == bool or not np.all((self.heldout == 0) | (self.heldout == 1)):
+                    raise ValueError('Uniform requires a numeric keep mask with 0 for held-out entries')
+                self.heldout = self.heldout == 0
             if self.heldout.dtype != bool or self.heldout.shape != self.adata.shape:
                 raise ValueError('Expected an aligned boolean mask with True for held-out entries')
             if (self.exp_mtx[self.heldout] != 0).any():

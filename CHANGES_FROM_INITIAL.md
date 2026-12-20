@@ -12,20 +12,27 @@ set. Historical results have not been recomputed.
 The shared tissue encoder uses a zero vector for unknown organs (`-1`).
 The clustering notebook reads the ordinary inference output directly.
 The default healthy vocabulary is `hest_data/vocabulary_healthy_3k.json`.
-The three fine-tuning scripts and ordinary inference default to the Zenodo healthy
+Fine-tuning and ordinary inference default to the Zenodo healthy
 checkpoint. New pretraining runs write the same filename under `spatialtip_model/retrained/`.
 Recovery evaluation and baseline adapters share `recovery_metrics.py`.
 
 Default result paths now separate standard, uniform and EDM runs by seed and
-sample, with the mask ratio included for masked runs. The three fine-tuning
-scripts write `finetune.pt` and use `--checkpoint_path` for pretrained input.
+sample, with the mask ratio included for masked runs. `finetune.py`
+writes `finetune.pt` and uses `--checkpoint_path` for pretrained input.
 Use explicit paths for older checkpoints and predictions. Existing files
 have not been moved.
 
-All fine-tuning scripts use the same SpatialTIP model. Negative EDM labels exclude
-held-out test entries from the reconstruction loss. The original mean reduction
-and separate fine-tuning policies remain in place. The shared `evaluate.py` reads
-both mask formats and writes only the six final recovery metrics in one CSV row.
+Standard, Uniform and EDM now share the EDM training loop in `finetune.py`.
+Supply `--mask_ratio` for Uniform or `--adata_path` and `--heldout_path` for EDM.
+The saved mask formats are unchanged. Both masked modes now exclude evaluation
+holdouts from dynamic masking and reconstruction targets, retaining the original
+loss reduction. Validation resets its random seed and keeps the final partial batch.
+DDP handles gradient averaging. The model loads the full checkpoint strictly.
+The default run is now formal for all inputs, with up to 60 epochs (formerly
+30 by default for Uniform). Request smoke mode explicitly for a short check.
+The updated policy can change historical standard and Uniform results.
+The shared `evaluate.py` reads both mask formats and writes only the six final
+recovery metrics in one CSV row.
 
 ## Earlier release notes
 
